@@ -96,6 +96,8 @@ const MAX_CARD_ZOOM = 2.45
 
 const EDGE_OVERSHOOT = 28
 const CARD_RATIO = 1.585
+// Long side of the expanded card at 1x (keep in step with `long` in clampPan).
+const CARD_LONG = 'min(calc(var(--app-h, 100dvh) * 0.78), 140vw, 40rem)'
 
 function getAppViewport() {
   const rotation = document.documentElement.getAttribute('data-forced-portrait')
@@ -174,8 +176,8 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
   const frameRef = useRef(0)
   const lastFrameRef = useRef(0)
   const centerRef = useRef({ x: 0, y: 0 })
-  // The zoom the card is currently laid out at (its real width). While moving, only the GPU scale changes;
-  // once it rests, the card is laid out again at the shown zoom so the SVG is drawn sharp at that size.
+  // The zoom the card is laid out at. While a finger moves it, this is always 1: the card is the original small
+  // GPU layer, only moved and scaled. Once it rests zoomed in, it is laid out at the shown zoom (sharpenCard).
   const layoutZoomRef = useRef(1)
   const fingersRef = useRef(0)
   const flipExpanded = () => {
@@ -187,15 +189,18 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
   const flatMain = useFlat(flipped)
   const flatExpanded = useFlat(expandedFlipped)
 
-  // Runs only when the card has stopped and no finger is down, so frames during a gesture never pay for layout.
-  // Width and transform change in the same frame, so the card does not jump: it just turns sharp.
-  const commitZoom = () => {
+  // Runs once the card has stopped zoomed in and no finger is down. The card is laid out at the shown size and
+  // drawn as part of the page instead of as its own GPU layer, so only the part on screen is painted, once, at
+  // full sharpness, and no oversized layer is kept (that layer made zooming out slow and flickery).
+  // Size and transform change in the same frame, so the card does not move: it just turns sharp.
+  const sharpenCard = () => {
     const el = contentRef.current
     const { zoom, x, y } = shownRef.current
-    if (!el || Math.abs(zoom - layoutZoomRef.current) < 0.001) return
+    if (!el || zoom < 1.001) return
     layoutZoomRef.current = zoom
     el.style.setProperty('--card-zoom', String(zoom))
-    el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1)`
+    el.style.willChange = 'auto'
+    el.style.transform = `translate(${x}px, ${y}px)`
   }
 
   const paintView = (now: number) => {
@@ -212,16 +217,20 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
       Math.abs(target.zoom - shown.zoom) < 0.002 && Math.abs(target.x - shown.x) < 0.3 && Math.abs(target.y - shown.y) < 0.3
     if (settled) shownRef.current = { ...target }
     const { zoom, x, y } = shownRef.current
-    if (contentRef.current) {
-      // The card is already laid out at layoutZoom, so only the remaining factor is applied as a GPU scale.
-      const scale = zoom / layoutZoomRef.current
-      contentRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`
-      promoteLayer(contentRef.current)
+    const el = contentRef.current
+    if (el) {
+      // Moving: back to the original 1x GPU layer (once per gesture), then only move and scale it, as before.
+      if (layoutZoomRef.current !== 1) {
+        layoutZoomRef.current = 1
+        el.style.setProperty('--card-zoom', '1')
+      }
+      el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${zoom})`
+      promoteLayer(el)
     }
     if (settled) {
       lastFrameRef.current = 0
       endGesture()
-      if (fingersRef.current === 0) commitZoom()
+      if (fingersRef.current === 0) sharpenCard()
     }
     frameRef.current = settled || !contentRef.current ? 0 : requestAnimationFrame(paintView)
   }
@@ -359,7 +368,7 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
     } else if (e.touches.length === 0) {
       touchRef.current.pinching = false
       // The card may already have come to rest while a finger was still down: sharpen it now.
-      if (!frameRef.current) commitZoom()
+      if (!frameRef.current) sharpenCard()
     }
   }
 
@@ -462,17 +471,22 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
           </div>
           <div
             ref={contentRef}
-            className="shrink-0 touch-none"
+            className="relative shrink-0 touch-none"
             style={{
-              // --card-zoom is set by commitZoom once the card rests, so the SVG is laid out (and drawn) at the shown size.
-              width: 'calc(min(calc(var(--app-h, 100dvh) * 0.78), 140vw, 40rem) * var(--card-zoom, 1))',
+              // The box has the card's turned, on-screen shape, so its GPU layer holds just the card.
+              // --card-zoom is set by sharpenCard while the card rests zoomed in, so the SVG is laid out at the shown size.
+              width: `calc(${CARD_LONG} / ${CARD_RATIO} * var(--card-zoom, 1))`,
+              height: `calc(${CARD_LONG} * var(--card-zoom, 1))`,
               transform: 'translate3d(0px, 0px, 0) scale(1)',
               transformOrigin: 'center',
             }}
           >
-            {/* The 90deg turn lives inside the GPU layer, not on it: a layer drawn rotated is resampled and
-                looks soft, while one that only moves and scales stays pixel-aligned and sharp at rest. */}
-            <div style={{ transform: 'rotate(90deg)', transformOrigin: 'center' }}>
+            {/* The 90deg turn lives inside the box, not on its GPU layer: a layer drawn rotated is resampled and
+                looks soft, while one that only moves and scales stays sharp. */}
+            <div
+              className="absolute left-1/2 top-1/2"
+              style={{ width: `calc(${CARD_LONG} * var(--card-zoom, 1))`, transform: 'translate(-50%, -50%) rotate(90deg)' }}
+            >
               {renderCard({
                 onTap: handleExpandedTap,
                 hiRes: true,
