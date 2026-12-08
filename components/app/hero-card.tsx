@@ -29,10 +29,11 @@ function SealRainbow({ seals }: { seals: readonly CardSeal[] }) {
 function CardFace({
   face,
   label,
-  back = false,
   blurred = false,
   hiRes = false,
   flat = false,
+  hidden = false,
+  turned = false,
   holoCard,
   portrait,
   seals,
@@ -40,10 +41,13 @@ function CardFace({
 }: {
   face: CardImage
   label: string
-  back?: boolean
   blurred?: boolean
   hiRes?: boolean
   flat?: boolean
+  // Flat card: this is the face that is not showing.
+  hidden?: boolean
+  // Turning card: this face waits turned away (180deg) until the card turns to it.
+  turned?: boolean
   holoCard?: HoloCardData
   portrait?: string
   seals?: readonly CardSeal[]
@@ -51,7 +55,7 @@ function CardFace({
 }) {
   return (
     <div
-      className={`absolute inset-0 isolate overflow-hidden rounded-[3.7cqw] ${flat ? (back ? 'hidden' : '') : `[backface-visibility:hidden] ${back ? '[transform:rotateY(180deg)]' : ''}`} ${blurred ? 'bg-sky-100/40 blur-[5px]' : ''}`}
+      className={`absolute inset-0 isolate overflow-hidden rounded-[3.7cqw] ${flat ? (hidden ? 'hidden' : '') : `[backface-visibility:hidden] ${turned ? '[transform:rotateY(180deg)]' : ''}`} ${blurred ? 'bg-sky-100/40 blur-[5px]' : ''}`}
     >
       {holoCard ? (
         <HoloIdCard card={holoCard} portrait={portrait} className="rounded-[3.7cqw]" />
@@ -126,21 +130,27 @@ function toContentDelta(dx: number, dy: number) {
 type Props = { card: HoloCardData & { expandLabel: string; infoLabel: string; front: CardImage; back: CardImage; holo?: boolean; portrait?: string; seals: readonly CardSeal[]; numberOverlay?: NumberOverlay; backOverlay?: NumberOverlay }; onOpenInfo: () => void; locked?: boolean; onRequestUnlock?: () => void }
 
 const FLIP_MS = 1100
+// The card goes back to flat this long after a flip starts (the easing is already flat by then).
+const FLIP_SETTLE_MS = FLIP_MS + 50
+// Taps are ignored a little longer than that, so every flip starts from a flat card.
+const FLIP_LOCK_MS = FLIP_SETTLE_MS + 100
 
-// The 3D layer (perspective, preserve-3d, backface-visibility) softens text, so it is only used while the card is flipped or flipping.
+// The 3D layer (perspective, preserve-3d, backface-visibility) softens text, so it is only used while the card is turning.
+// At rest the face that is showing, front or back, is drawn flat.
 function useFlat(isFlipped: boolean) {
-  const [flipping, setFlipping] = useState(false)
-  const mounted = useRef(false)
+  const [turning, setTurning] = useState(false)
+  const [face, setFace] = useState(isFlipped)
+  // A flip switches to the 3D layer in the same render, so the turn starts from the flat card.
+  if (face !== isFlipped) {
+    setFace(isFlipped)
+    setTurning(true)
+  }
   useEffect(() => {
-    if (!mounted.current) {
-      mounted.current = true
-      return
-    }
-    setFlipping(true)
-    const id = setTimeout(() => setFlipping(false), FLIP_MS + 100)
+    if (!turning) return
+    const id = setTimeout(() => setTurning(false), FLIP_SETTLE_MS)
     return () => clearTimeout(id)
-  }, [isFlipped])
-  return !isFlipped && !flipping
+  }, [turning, face])
+  return !turning
 }
 
 export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: Props) {
@@ -151,7 +161,7 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
   const flip = () => {
     const now = performance.now()
     if (now < flipLockRef.current) return
-    flipLockRef.current = now + FLIP_MS
+    flipLockRef.current = now + FLIP_LOCK_MS
     setFlipped((f) => !f)
   }
   const [expanded, setExpanded] = useState(false)
@@ -171,7 +181,7 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
   const flipExpanded = () => {
     const now = performance.now()
     if (now < expandedFlipLockRef.current) return
-    expandedFlipLockRef.current = now + FLIP_MS
+    expandedFlipLockRef.current = now + FLIP_LOCK_MS
     setExpandedFlipped((f) => !f)
   }
   const flatMain = useFlat(flipped)
@@ -372,11 +382,13 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
       onClick={onTap}
     >
       <div
-        className={`relative aspect-[1.585/1] w-full shadow-xl transition-transform duration-[1100ms] ease-in-out ${flat ? '' : '[transform-style:preserve-3d]'}`}
-        style={{ transform: flat ? 'none' : `rotateY(${isFlipped ? -180 : 0}deg)`, borderRadius: '3.7cqw' }}
+        className={`relative aspect-[1.585/1] w-full shadow-xl ${flat ? '' : 'transition-transform duration-[1100ms] ease-in-out [transform-style:preserve-3d]'}`}
+        // Every turn starts from the flat card (no transform): the face being left sits at 0deg and the face being
+        // turned to waits at 180deg. Going flat again drops the transition, so that switch is instant and invisible.
+        style={{ transform: flat ? 'none' : `rotateY(${isFlipped ? -180 : 180}deg)`, borderRadius: '3.7cqw' }}
       >
-        <CardFace face={card.front} label="บัตรด้านหน้า" blurred={locked} hiRes={hiRes} flat={flat} holoCard={card.holo ? card : undefined} portrait={card.portrait} seals={card.seals} numberOverlay={card.numberOverlay} />
-        <CardFace face={card.back} label="บัตรด้านหลัง" back blurred={locked} hiRes={hiRes} flat={flat} numberOverlay={card.backOverlay} />
+        <CardFace face={card.front} label="บัตรด้านหน้า" blurred={locked} hiRes={hiRes} flat={flat} hidden={isFlipped} turned={!isFlipped} holoCard={card.holo ? card : undefined} portrait={card.portrait} seals={card.seals} numberOverlay={card.numberOverlay} />
+        <CardFace face={card.back} label="บัตรด้านหลัง" blurred={locked} hiRes={hiRes} flat={flat} hidden={!isFlipped} turned={isFlipped} numberOverlay={card.backOverlay} />
       </div>
       {locked && (
         <button
