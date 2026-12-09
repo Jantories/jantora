@@ -31,7 +31,7 @@ export function ProfileSummary({ profileId, compact = false, lightText = false, 
           className={`${sizeClass} shrink-0 rounded-full ring-1 ring-neutral-200`}
         />
       )}
-      <p className={compact || lightText ? 'text-sm font-[100] leading-snug text-neutral-800' : 'text-lg font-medium leading-snug text-neutral-800'}>
+      <p className={compact || lightText ? 'text-sm font-normal leading-snug text-neutral-800' : 'text-lg font-medium leading-snug text-neutral-800'}>
         {firstName}
         <br />
         {lastName}
