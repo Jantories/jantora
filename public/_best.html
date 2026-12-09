@@ -273,9 +273,12 @@
   // (ซูมของเบราว์เซอร์ ทั้ง pinch และ ctrl+scroll ก็ทริกเกอร์ resize ได้ ถ้าฟังอยู่จะทำให้การ์ดหดตามไปด้วย)
   // คำนวณใหม่เฉพาะตอนหมุนจอมือถือจริง ๆ (orientationchange) เท่านั้น
   var frame = document.querySelector('.frame');
-  function sizeFrame(){ frame.style.width = Math.min(window.innerWidth * 0.94, 900) + 'px'; }
-  sizeFrame();
-  window.addEventListener('orientationchange', sizeFrame);
+  function sizeFrame() {
+  frame.style.width = '100%';
+  frame.style.height = '100%';
+}
+sizeFrame();
+window.addEventListener('orientationchange', sizeFrame);
 })();
 (function(){
   // การเคลื่อนไหวโฮโลแกรมแบบ holo-id-card-plus20.html: สีวนต่อเนื่องไปทางเดียวกันทั้งบัตร
