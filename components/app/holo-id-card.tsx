@@ -21,7 +21,7 @@ export type HoloCardData = {
   /** Per-card position/size tweaks for individual fields, keyed by field id */
   fieldOverrides?: Readonly<Record<string, Partial<Pick<Field, 'x' | 'y' | 'size' | 'stroke'>>>>
   /** Draw the front from the supplied card HTML (FirstCardFront) instead of the live-drawn fields below */
-  htmlFront?: boolean
+  htmlFront?: string | boolean
 }
 
 type FieldKey = Exclude<keyof HoloCardData, 'address' | 'cardFont' | 'fieldOverrides' | 'htmlFront'> | 'address1' | 'address2'
@@ -130,7 +130,14 @@ const CARD_FONT_STYLES: Record<string, React.CSSProperties | undefined> = {
 type Props = { card: HoloCardData; portrait?: string; barcode?: string; className?: string }
 
 export function HoloIdCard(props: Props) {
-  return props.card.htmlFront ? <FirstCardFront className={props.className} /> : <LiveHoloIdCard {...props} />
+  return props.card.htmlFront ? (
+  <FirstCardFront
+    src={typeof props.card.htmlFront === 'string' ? props.card.htmlFront : '/card%20(1).html'}
+    className={props.className}
+  />
+) : (
+  <LiveHoloIdCard {...props} />
+)
 }
 
 function LiveHoloIdCard({ card, portrait = DEFAULT_PORTRAIT, barcode = DEFAULT_BARCODE, className = '' }: Props) {
