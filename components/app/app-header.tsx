@@ -2,7 +2,6 @@
 
 import { Bell, Power } from 'lucide-react'
 import Image from 'next/image'
-import { CroppedImage } from './cropped-image'
 
 type Props = { profile: { greeting: string; status: string; name: string; avatar?: string }; onAction: (msg: string) => void; onNotifications: () => void; onLogout: () => void }
 
@@ -13,13 +12,8 @@ export function AppHeader({ profile, onAction, onNotifications, onLogout }: Prop
         {profile.avatar ? (
           <Image src={profile.avatar} alt="รูปโปรไฟล์" fill sizes="40px" className="object-cover object-top" />
         ) : (
-          <CroppedImage
-            src="/images/source-front.png"
-            natural={{ width: 1279, height: 948 }}
-            crop={{ x: 12, y: 18, width: 130, height: 130 }}
-            alt="รูปโปรไฟล์"
-            className="size-full"
-          />
+          // The same crop of source-front.png, saved at 120px: a 40px avatar no longer decodes the whole 1279px photo.
+          <img src="/images/avatar-default.png" alt="รูปโปรไฟล์" draggable={false} className="size-full select-none" />
         )}
       </div>
 
