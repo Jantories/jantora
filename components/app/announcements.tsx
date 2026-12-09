@@ -23,7 +23,7 @@ export function Announcements({ onOpen }: { onOpen: (index: number) => void }) {
             >
               <div className="flex items-center gap-2">
                 <Image
-                  src="/images/dopa-logo.png"
+                  src="/images/dopa-logo-192.png"
                   alt=""
                   width={192}
                   height={192}
