@@ -23,7 +23,7 @@ export function AnnouncementScreen({ detail, onBack }: { detail: AnnouncementDet
         <article>
           <div className="flex items-center gap-3">
             <Image
-              src="/images/dopa-logo.png"
+              src="/images/dopa-logo-192.png"
               alt=""
               width={192}
               height={192}
