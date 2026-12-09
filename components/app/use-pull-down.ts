@@ -45,8 +45,6 @@ export function usePullDown(enabled: boolean) {
       startY = y
       active = false
       pulled = 0
-      // The layer is ready before the finger has moved far enough to start the pull.
-      if (ref.current) ref.current.style.willChange = 'transform'
     }
 
     const flush = () => {
@@ -65,6 +63,9 @@ export function usePullDown(enabled: boolean) {
         }
         if (distance < activateDistance) return false
         active = true
+        // Only now, once a pull has really started, does the page content get its own GPU layer. Promoting it on
+        // every touch at the top of the page made each tap there re-render the whole home screen (card included).
+        if (ref.current) ref.current.style.willChange = 'transform'
         clearTimeout(clearTimer)
         document.body.style.userSelect = 'none'
         beginGesture()
