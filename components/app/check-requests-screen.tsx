@@ -26,7 +26,7 @@ export function CheckRequestsScreen({ profileId, onBack }: { profileId: ProfileI
           <HourglassLoader />
         ) : (
           <>
-        <h2 className="text-center text-lg font-[100] text-neutral-800">{checkRequestsPage.heading}</h2>
+        <h2 className="text-center text-lg font-normal text-neutral-800">{checkRequestsPage.heading}</h2>
 
         <ProfileSummary profileId={profileId} compact />
 
@@ -34,7 +34,7 @@ export function CheckRequestsScreen({ profileId, onBack }: { profileId: ProfileI
           <Smile className="size-7 shrink-0 fill-[#f6c453] text-white" strokeWidth={1.5} aria-hidden />
           <div className="min-w-0">
             <p className="text-sm font-[200] leading-snug text-neutral-900">{greeting.title}</p>
-            <p className="text-sm font-[100] leading-snug text-neutral-800">{greeting.sub}</p>
+            <p className="text-sm font-normal leading-snug text-neutral-800">{greeting.sub}</p>
           </div>
         </div>
 
@@ -60,8 +60,8 @@ export function CheckRequestsScreen({ profileId, onBack }: { profileId: ProfileI
                   ) : null}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-[100] leading-snug text-neutral-400">{title}</p>
-                  <p className="text-sm font-[100] leading-snug text-neutral-400">{empty}</p>
+                  <p className="text-sm font-normal leading-snug text-neutral-400">{title}</p>
+                  <p className="text-sm font-normal leading-snug text-neutral-400">{empty}</p>
                 </div>
               </li>
             )
