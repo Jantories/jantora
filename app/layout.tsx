@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: 'แอปบริการ',
-    statusBarStyle: 'default',
+    statusBarStyle: 'black-translucent',
   },
 }
 

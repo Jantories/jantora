@@ -33,12 +33,14 @@ import { announcements, cardInfoProfiles, cardProfiles, profiles } from '@/lib/a
 
 const civilDocumentProfiles: readonly string[] = ['first', 'eighth', 'tenth']
 const birthCertificateImages: Record<string, string | undefined> = {
+  seventh: '/images/birth-certificate-seventh.svg',
   first: '/images/birth-certificate-first.svg',
   sixth: '/images/birth-certificate-sixth.svg',
   tenth: '/images/birth-certificate-tenth.svg',
   eleventh: '/images/birth-certificate-eleventh.svg',
 }
 const houseRegistrationImages: Record<string, { info: string; members: string } | undefined> = {
+  seventh: { info: '/images/house-info-seventh.svg', members: '/images/house-members-seventh.svg' },
   first: { info: '/images/house-info-first.svg', members: '/images/house-members-first.svg' },
   tenth: { info: '/images/house-info-tenth.svg', members: '/images/house-members-tenth.svg' },
   eleventh: { info: '/images/house-info-eleventh.svg', members: '/images/house-members-eleventh.svg' },
@@ -200,6 +202,44 @@ export function AppShell() {
   const pull = usePullDown(
     tab === 'home' && !screen && !splashVisible && !pinOpen && !pinLoading && !chatOpen && !logoutOpen,
   )
+
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    const pixel = document.createElement('canvas')
+    pixel.width = pixel.height = 1
+    const paint = pixel.getContext('2d', { willReadFrequently: true })
+    if (!meta || !paint) return
+
+    let frame = 0
+    function update() {
+      frame = 0
+      if (!meta || !paint) return
+      paint.fillStyle = '#fff'
+      paint.fillRect(0, 0, 1, 1)
+      // Composite overlapping surfaces at the upper edge, including modal backdrops.
+      const layers = document.elementsFromPoint(window.innerWidth / 2, 1)
+      for (const layer of layers.reverse()) {
+        paint.fillStyle = getComputedStyle(layer).backgroundColor
+        paint.fillRect(0, 0, 1, 1)
+      }
+      const [r, g, b] = paint.getImageData(0, 0, 1, 1).data
+      meta.content = 'rgb(' + [r, g, b].join(', ') + ')'
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    const observer = new MutationObserver(schedule)
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
+    window.addEventListener('resize', schedule)
+    window.addEventListener('scroll', schedule, { passive: true })
+    schedule()
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', schedule)
+      window.removeEventListener('scroll', schedule)
+    }
+  }, [])
 
   const activeProfile = profiles[authenticatedAs]
   const activeCard = cardProfiles[authenticatedAs]
