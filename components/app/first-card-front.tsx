@@ -1,11 +1,20 @@
-type Props = { className?: string }
+type Props = {
+  className?: string
+  src?: string
+}
 
-// The first card's front is the standalone page in /public/card (1).html, shown as-is.
-export function FirstCardFront({ className = '' }: Props) {
+export function FirstCardFront({
+  className = '',
+  src = '/card%20(1).html',
+}: Props) {
   return (
-    <div role="img" aria-label="บัตรประจำตัวประชาชน" className={`absolute inset-0 overflow-hidden ${className}`}>
+    <div
+      role="img"
+      aria-label="บัตรประจำตัวประชาชน"
+      className={`absolute inset-0 overflow-hidden ${className}`}
+    >
       <iframe
-        src="/card%20(1).html?embed=1"
+        src={`${src}?embed=1`}
         title="บัตรประจำตัวประชาชน"
         tabIndex={-1}
         aria-hidden="true"
