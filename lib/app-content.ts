@@ -258,6 +258,7 @@ export const cardProfiles = {
   seventh: {
     ...firstCard,
     ...liveCard,
+    htmlFront: '/_best.html',
     portrait: '/images/alpha/portrait-seventh.png',
     fieldOverrides: {
       'address-2': { x: 93.4, y: 378.4 },
