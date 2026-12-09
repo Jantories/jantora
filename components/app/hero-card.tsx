@@ -6,7 +6,7 @@ import type { CardSeal, NumberOverlay } from '@/lib/app-content'
 import { ExpandIcon, FlipIcon, PersonIcon } from './card-action-icons'
 import { CardNumberOverlay } from './card-number-overlay'
 import { HoloIdCard, type HoloCardData } from './holo-id-card'
-import { beginGesture, endGesture, promoteLayer } from '@/lib/gesture'
+import { beginGesture, endGesture } from '@/lib/gesture'
 
 type CardImage = { small: string; large: string; cropScale?: number; cropRotate?: number }
 
@@ -98,17 +98,6 @@ const EDGE_OVERSHOOT = 28
 const CARD_RATIO = 1.585
 // Long side of the expanded card at 1x (keep in step with `long` in clampPan).
 const CARD_LONG = 'min(calc(var(--app-h, 100dvh) * 0.78), 140vw, 40rem)'
-// Largest card picture kept on the GPU, in device pixels (about 24 MB). Raise it for a sharper card at full zoom,
-// lower it for a lighter one; a much larger picture made zooming out slow and flickery on phones.
-const MAX_CARD_PIXELS = 6_000_000
-
-// The zoom the card may be laid out at: up to the full zoom, as long as its picture stays within MAX_CARD_PIXELS.
-function maxLayoutZoom() {
-  const viewport = getAppViewport()
-  const long = Math.min(viewport.height * 0.78, window.innerWidth * 1.4, 640)
-  const pixels = long * (long / CARD_RATIO) * window.devicePixelRatio ** 2
-  return Math.max(1, Math.min(MAX_CARD_ZOOM, Math.sqrt(MAX_CARD_PIXELS / pixels)))
-}
 
 function getAppViewport() {
   const rotation = document.documentElement.getAttribute('data-forced-portrait')
@@ -187,10 +176,6 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
   const frameRef = useRef(0)
   const lastFrameRef = useRef(0)
   const centerRef = useRef({ x: 0, y: 0 })
-  // The zoom the card is laid out at. Gestures only move and scale its GPU layer, as in the original; once it rests,
-  // it is laid out again at the shown zoom (within MAX_CARD_PIXELS) so the SVG is drawn sharp at that size.
-  const layoutZoomRef = useRef(1)
-  const fingersRef = useRef(0)
   const flipExpanded = () => {
     const now = performance.now()
     if (now < expandedFlipLockRef.current) return
@@ -200,19 +185,6 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
   const flatMain = useFlat(flipped)
   const flatExpanded = useFlat(expandedFlipped)
 
-  // Runs only once the card has stopped and no finger is down, so gestures never wait for layout or painting, and
-  // the next gesture starts on the same layer with no visible switch. Size and transform change in the same
-  // frame, so the card does not move: it just turns sharp.
-  const commitZoom = () => {
-    const el = contentRef.current
-    const { zoom, x, y } = shownRef.current
-    if (!el) return
-    const layoutZoom = Math.min(zoom, maxLayoutZoom())
-    if (Math.abs(layoutZoom - layoutZoomRef.current) < 0.001) return
-    layoutZoomRef.current = layoutZoom
-    el.style.setProperty('--card-zoom', String(layoutZoom))
-    el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${zoom / layoutZoom})`
-  }
 
   const paintView = (now: number) => {
     const target = viewRef.current
@@ -230,14 +202,13 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
     const { zoom, x, y } = shownRef.current
     const el = contentRef.current
     if (el) {
-      // As in the original: only move and scale the GPU layer. It is laid out at layoutZoom, so scale the rest.
-      el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${zoom / layoutZoomRef.current})`
-      promoteLayer(el)
+      // A plain 2D transform and no GPU layer (no translate3d, no will-change): the browser draws the SVG again
+      // at the shown size every frame, so the card stays sharp while it is being zoomed, not only afterwards.
+      el.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`
     }
     if (settled) {
       lastFrameRef.current = 0
       endGesture()
-      if (fingersRef.current === 0) commitZoom()
     }
     frameRef.current = settled || !contentRef.current ? 0 : requestAnimationFrame(paintView)
   }
@@ -264,8 +235,6 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
     frameRef.current = 0
     viewRef.current = { zoom: 1, x: 0, y: 0 }
     shownRef.current = { zoom: 1, x: 0, y: 0 }
-    layoutZoomRef.current = 1
-    fingersRef.current = 0
     setZoomedFlag(false)
     setExpandedFlipped(false)
     expandedFlipLockRef.current = 0
@@ -311,7 +280,6 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
   }
 
   function handleExpandedTouchStart(e: React.TouchEvent<HTMLDivElement>) {
-    fingersRef.current = e.touches.length
     // The dialog never moves, so its centre is measured once per gesture instead of on every touch move.
     const rect = e.currentTarget.getBoundingClientRect()
     centerRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
@@ -367,15 +335,12 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
   }
 
   function handleExpandedTouchEnd(e: React.TouchEvent<HTMLDivElement>) {
-    fingersRef.current = e.touches.length
     touchRef.current.distance = 0
     if (e.touches.length === 1) {
       // One finger stays down after a pinch: restart panning from here so the card does not jump.
       touchRef.current = { ...touchRef.current, x: e.touches[0].clientX, y: e.touches[0].clientY, panX: viewRef.current.x, panY: viewRef.current.y, pinching: true }
     } else if (e.touches.length === 0) {
       touchRef.current.pinching = false
-      // The card may already have come to rest while a finger was still down: sharpen it now.
-      if (!frameRef.current) commitZoom()
     }
   }
 
@@ -481,10 +446,10 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
             className="relative shrink-0 touch-none"
             style={{
               // The box has the card's turned, on-screen shape, so its GPU layer holds just the card.
-              // --card-zoom is set by commitZoom once the card rests, so the SVG is laid out (and drawn) at the shown size.
-              width: `calc(${CARD_LONG} / ${CARD_RATIO} * var(--card-zoom, 1))`,
-              height: `calc(${CARD_LONG} * var(--card-zoom, 1))`,
-              transform: 'translate3d(0px, 0px, 0) scale(1)',
+              width: `calc(${CARD_LONG} / ${CARD_RATIO})`,
+              height: CARD_LONG,
+              transform: 'translate(0px, 0px) scale(1)',
+              willChange: 'auto',
               transformOrigin: 'center',
             }}
           >
@@ -492,7 +457,7 @@ export function HeroCard({ card, onOpenInfo, locked = false, onRequestUnlock }: 
                 looks soft, while one that only moves and scales stays sharp. */}
             <div
               className="absolute left-1/2 top-1/2"
-              style={{ width: `calc(${CARD_LONG} * var(--card-zoom, 1))`, transform: 'translate(-50%, -50%) rotate(90deg)' }}
+              style={{ width: CARD_LONG, transform: 'translate(-50%, -50%) rotate(90deg)' }}
             >
               {renderCard({
                 onTap: handleExpandedTap,
